@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PowerOn 机台信息查询</title>
+<style>
+  :root { color-scheme: dark; --bg:#121316; --card:#1c1e22; --line:#3a3d45; --text:#e7e7e9; --muted:#9aa0aa; --ok:#7bd07e; --err:#ff7d78; --accent:#6aa7ff; }
+  * { box-sizing: border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); }
+  body { font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { width:min(760px,100%); margin:0 auto; padding:22px 18px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 16px 18px; margin-bottom:14px; }
+  h1 { margin:0 0 6px; font-size:22px; font-weight:650; letter-spacing:.3px; }
+  .lead { margin:0 0 18px; color:var(--muted); font-size:14px; line-height:1.55; }
+  .field { display:block; position:relative; margin:14px 0; border:1px solid var(--line); border-radius:4px; padding:7px 10px 2px; }
+  .field > span.lbl { position:absolute; top:-9px; left:8px; background:var(--card); padding:0 5px; color:var(--muted); font-size:12px; }
+  .field > input, .field > select { width:100%; border:0; outline:0; background:transparent; color:var(--text); font-size:19px; padding:7px 2px 6px; font-family:inherit; }
+  .field > input::placeholder { color:#6e7480; }
+  .field:focus-within { border-color:var(--accent); }
+  .chip-input { font-family:ui-monospace,Cascadia Mono,Consolas,monospace; letter-spacing:.6px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  details { margin:8px 0 14px; color:var(--muted); font-size:13px; }
+  details summary { cursor:pointer; }
+  details .field { margin:10px 0 4px; }
+  button { cursor:pointer; background:#2d5ea8; color:#fff; border:1px solid #4b7fd4; border-radius:7px; padding:10px 18px; font-size:15px; }
+  button:hover { background:#356cbe; }
+  button:disabled { opacity:.55; cursor:default; }
+  .status { display:none; margin-top:14px; padding:11px 12px; border-radius:6px; line-height:1.55; font-size:13px; word-break:break-all; }
+  .status.ok { display:block; background:#17311b; border:1px solid #2d6535; color:var(--ok); }
+  .status.err { display:block; background:#3a1d1d; border:1px solid #7a3232; color:var(--err); }
+  .status.info { display:block; background:#1b2639; border:1px solid #344568; color:#a9c4ff; }
+  .status .big { font-size:16px; font-weight:650; display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+  .result-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 12px; margin:4px 0 14px; }
+  .result-grid .field { margin:0; }
+  .result-grid .field > input { font-size:17px; }
+  pre.detail { margin:0; background:#101216; border:1px solid #2b3039; border-radius:5px; padding:12px 12px; color:#cbd3df; font-size:12.5px; line-height:1.65; white-space:pre-wrap; word-break:break-all; font-family:ui-monospace,Cascadia Mono,Consolas,monospace; }
+  .foot { color:#737a87; font-size:12px; line-height:1.7; margin-top:16px; }
+  .foot code { color:#a8b3c4; background:#1b1e24; padding:2px 5px; border-radius:4px; }
+  .hidden { display:none !important; }
+  @media (max-width:560px) { .result-grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="card">
+    <h1>PowerOn 机台信息</h1>
+    <p class="lead">请填写有效机台狗号，店铺 / 地区 / AuthTime 将通过 PowerOn 自动获取。</p>
+    <label class="field">
+      <span class="lbl">机台狗号 *</span>
+      <input id="chip" class="chip-input" autocomplete="off" spellcheck="false" placeholder="EXAMPLE0000" maxlength="16">
+    </label>
+    <details>
+      <summary>高级选项（Title 版本）</summary>
+      <label class="field">
+        <span class="lbl">title_ver</span>
+        <input id="ver" autocomplete="off" spellcheck="false" value="1.60">
+      </label>
+      <div>版本号按你使用的服务器要求填写；版本不匹配时可能返回 <code>result=-3</code>。</div>
+    </details>
+    <div class="row">
+      <button id="queryBtn" type="button">查询 PowerOn</button>
+      <span id="hint" style="color:#8c93a0;font-size:12px"></span>
+    </div>
+    <div id="status" class="status"></div>
+  </section>
+
+  <section id="resultCard" class="card hidden">
+    <h1 style="font-size:18px">PowerOn 返回信息</h1>
+    <div class="result-grid">
+      <label class="field"><span class="lbl">省份ID</span><input id="rRegionId" readonly></label>
+      <label class="field"><span class="lbl">省份名称</span><input id="rRegionName" readonly></label>
+      <label class="field"><span class="lbl">店铺ID</span><input id="rPlaceId" readonly></label>
+      <label class="field"><span class="lbl">店铺名称</span><input id="rPlaceName" readonly></label>
+      <label class="field"><span class="lbl">机台狗号</span><input id="rChip" readonly></label>
+      <label class="field"><span class="lbl">游戏日 / GameDay</span><input id="rGameDay" readonly></label>
+    </div>
+    <pre id="detail" class="detail"></pre>
+    <div class="foot">通过可配置的 PowerOn 端点查询机台所属店铺的公开配置信息。</div>
+  </section>
+
+  <div class="foot">
+    提示：浏览器直接跨域请求目标服务器通常会被 CORS 拦截。请在本目录运行
+    <code>python poweron_server.py</code>，然后打开 <code>http://127.0.0.1:18787/</code>。
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var chipEl = $('chip'), verEl = $('ver'), btn = $('queryBtn'), statusEl = $('status');
+  var resultCard = $('resultCard'), detailEl = $('detail');
+  var busy = false;
+
+  function normalizeChip(s) {
+    return (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+  function setStatus(kind, html) {
+    statusEl.className = 'status ' + kind;
+    statusEl.innerHTML = html;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fillResult(j) {
+    $('rRegionId').value = j.regionId == null ? '' : j.regionId;
+    $('rRegionName').value = j.regionName || '';
+    $('rPlaceId').value = j.placeId == null ? '' : j.placeId;
+    $('rPlaceName').value = j.placeName || '';
+    $('rChip').value = j.clientId || '';
+    $('rGameDay').value = j.gameDay || '';
+    var lines = [];
+    lines.push('clientId=' + j.clientId + ' result=' + j.result + ' gameDay=' + (j.gameDay || ''));
+    lines.push('utc_time=' + (j.utcTime || '') + '   fetchedAt=' + (j.fetchedAt || ''));
+    lines.push('client_timezone=' + (j.clientTimezone || '') + ' authDateTime=' + (j.authDateTime == null ? '' : j.authDateTime));
+    lines.push('placeIdRaw=' + (j.placeIdRaw || '') + ' placeId=' + (j.placeId == null ? '' : j.placeId) + ' placeName=' + (j.placeName || ''));
+    lines.push('regionId=' + (j.regionId == null ? '' : j.regionId) + ' regionName=' + (j.regionName || ''));
+    lines.push('country=' + (j.country || '') + ' setting=' + (j.setting || '') + ' res_ver=' + (j.resVer || '') + ' token=' + (j.token || ''));
+    if (j.uri1) lines.push('uri1=' + j.uri1);
+    if (j.ok) {
+      lines.push('');
+      lines.push('PowerOn 认证成功');
+    } else {
+      lines.push('');
+      lines.push('PowerOn 未通过：' + (j.error || ('result=' + j.result)));
+    }
+    detailEl.textContent = lines.join('\n');
+    resultCard.classList.remove('hidden');
+  }
+
+  async function lookup() {
+    if (busy) return;
+    var chip = normalizeChip(chipEl.value);
+    chipEl.value = chip;
+    if (!/^[A-Z0-9]{11}$/.test(chip)) {
+      setStatus('err', '机台狗号应为 11 位字母数字（例如 EXAMPLE0000）。');
+      return;
+    }
+    var ver = (verEl.value || '1.60').trim() || '1.60';
+    busy = true; btn.disabled = true;
+    setStatus('info', '正在请求 PowerOn…');
+    try {
+      var resp = await fetch('/api/poweron?client_id=' + encodeURIComponent(chip) + '&title_ver=' + encodeURIComponent(ver), {cache: 'no-store'});
+      var j = await resp.json().catch(function () { return null; });
+      if (!j) throw new Error('HTTP ' + resp.status + '：返回不是 JSON');
+      fillResult(j);
+      if (!resp.ok || !j.ok) {
+        setStatus('err', '<div class="big">✗ PowerOn 认证失败</div>result=' + esc(j.result == null ? '?' : j.result) +
+          (j.error ? '<br>' + esc(j.error) : '') +
+          '<br>若 result=-3，请核对 title_ver（版本号）。');
+      } else {
+        setStatus('ok', '<div class="big">✓ PowerOn 认证成功</div>' +
+          'clientId=' + esc(j.clientId) + ' result=1 gameDay=' + esc(j.gameDay) +
+          '<br>placeId=' + esc(j.placeId) + ' placeName=' + esc(j.placeName) +
+          '<br>regionId=' + esc(j.regionId) + ' regionName=' + esc(j.regionName) + ' country=' + esc(j.country));
+      }
+    } catch (e) {
+      setStatus('err', '请求失败：' + esc(e && e.message ? e.message : e) +
+        '<br>请确认你是通过 <b>python poweron_server.py</b> 启动并访问 <b>http://127.0.0.1:18787/</b>，不是直接双击本 HTML。');
+    } finally {
+      busy = false; btn.disabled = false;
+    }
+  }
+
+  btn.addEventListener('click', lookup);
+  chipEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') lookup(); });
+  verEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') lookup(); });
+  chipEl.addEventListener('input', function () { if (chipEl.value !== normalizeChip(chipEl.value)) chipEl.value = normalizeChip(chipEl.value); });
+
+  if (location.protocol === 'file:') {
+    $('hint').textContent = '直接打开文件时无法访问本地接口，请运行 poweron_server.py 后访问 http://127.0.0.1:18787/';
+  }
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('chip')) { chipEl.value = normalizeChip(qs.get('chip')); lookup(); }
+})();
+</script>
+</body>
+</html>

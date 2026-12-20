@@ -1,0 +1,20 @@
+# local secrets/config
+.env
+.env.*
+!**/.env.example
+
+# account output / probes / captures (personal or sensitive data)
+account_data/data/
+**/probe*.json
+**/probe*.txt
+*.saz
+*.har
+*.pcap
+*.pcapng
+*.log
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
